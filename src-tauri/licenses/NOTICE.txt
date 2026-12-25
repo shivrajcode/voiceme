@@ -1,0 +1,18 @@
+VoiceMe includes software by others.
+
+DPDFNet noise suppression model, by Ceva. Apache License 2.0, see DPDFNet.txt.
+  https://github.com/ceva-ip/DPDFNet
+
+RNNoise through nnnoiseless, by Jean-Marc Valin, Mozilla and Joe Neeman.
+  BSD 3-Clause, see RNNoise.txt. https://github.com/jneem/nnnoiseless
+
+LAME MP3 encoder. GNU Library General Public License, see LAME.txt.
+  It is used only by the separate program "voiceme-mp3" inside this app, which
+  can be replaced. Its source and build steps are in crates/mp3 and scripts/ at
+  https://github.com/shivrajcode/voiceme, and LAME's at https://lame.sourceforge.io
+
+Lucide icons. ISC License, see Lucide.txt. https://lucide.dev
+
+Tauri, React, tract, cpal and the other libraries named in Cargo.lock and
+package-lock.json of the repository above are used under the MIT, Apache 2.0 or
+similar licences.
