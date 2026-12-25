@@ -1,0 +1,87 @@
+# Every push to main tests the app, builds the Mac installer and publishes it
+# as a new release. The website always links to the newest one.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["site/**", "docs/**", "**.md", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    name: Mac installer
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - run: npm ci
+
+      # The skipped test measures speed, which a shared machine cannot promise.
+      - name: Test the audio engine
+        run: cargo test --locked -p voiceme-engine -p voiceme-mp3 -- --skip fast_enough_for_live_use
+
+      - name: Choose the version
+        id: version
+        run: |
+          base=$(node -p "require('./src-tauri/tauri.conf.json').version.split('.').slice(0, 2).join('.')")
+          echo "number=$base.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      # With these secrets in the repository settings, the app is signed and
+      # checked by Apple, and opens without a warning. Without them it is
+      # signed for this build only. See docs/PLAN.md, section 6.
+      - name: Build the installer
+        env:
+          VERSION: ${{ steps.version.outputs.number }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
+          npx tauri build --bundles app,dmg --config "{\"version\":\"$VERSION\"}"
+
+      - name: Check the result
+        env:
+          VERSION: ${{ steps.version.outputs.number }}
+        run: |
+          mkdir release
+          cp target/release/bundle/dmg/*.dmg release/VoiceMe.dmg
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/voiceme release/VoiceMe.dmg
+          app=/tmp/voiceme/VoiceMe.app
+          codesign --verify --deep --strict "$app"
+          codesign -d --entitlements - "$app" 2>/dev/null | grep -q audio-input
+          test "$(defaults read "$app/Contents/Info" CFBundleShortVersionString)" = "$VERSION"
+          test -L /tmp/voiceme/Applications
+          hdiutil detach /tmp/voiceme
+          cd release && shasum -a 256 VoiceMe.dmg > VoiceMe.dmg.sha256
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.number }}
+        run: |
+          gh release create "v$VERSION" release/VoiceMe.dmg release/VoiceMe.dmg.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "VoiceMe $VERSION" --latest --generate-notes \
+            --notes "For Macs with Apple silicon and macOS 15 or later. Installation steps: https://shivrajcode.github.io/voiceme/#install"
