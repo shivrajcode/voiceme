@@ -1,0 +1,8 @@
+node_modules/
+dist/
+target/
+.DS_Store
+src-tauri/gen/
+src-tauri/binaries/
+docs/design/source/.tools/
+docs/design/source/.check.png
