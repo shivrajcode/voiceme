@@ -1,11 +1,11 @@
-# Every push to main tests the app, builds the Mac installer and publishes it
-# as a new release. The website always links to the newest one.
+# Runs on every push to main. When the app changed since the last release, it is
+# tested, built and published as a new release. The website always links to the
+# newest one.
 name: Release
 
 on:
   push:
     branches: [main]
-    paths-ignore: ["site/**", "docs/**", "**.md", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 # One build at a time, never cut off halfway. If several pushes wait, only the
@@ -14,12 +14,41 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
+  plan:
+    name: Did the app change?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh release list --repo "$GITHUB_REPOSITORY" --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')
+          build=true
+          if [ -n "$last" ] && [ "$GITHUB_EVENT_NAME" = push ]; then
+            changed=$(git diff --name-only "$last" HEAD -- . ':!site' ':!docs' ':!.github' ':!*.md')
+            if [ -z "$changed" ]; then build=false; fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Build a new installer: $build (last release: ${last:-none})" | tee -a "$GITHUB_STEP_SUMMARY"
+
   mac:
     name: Mac installer
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    permissions:
+      contents: write
     runs-on: macos-26
     timeout-minutes: 90
     steps:

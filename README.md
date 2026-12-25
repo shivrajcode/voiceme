@@ -2,6 +2,8 @@
 
 # VoiceMe
 
+[![Release](https://github.com/shivrajcode/voiceme/actions/workflows/release.yml/badge.svg)](https://github.com/shivrajcode/voiceme/actions/workflows/release.yml)
+
 A Mac app for voice recording and voice-over. It removes typing, mouse clicks and traffic from your recording, and
 lets you talk over a video while it plays.
 
