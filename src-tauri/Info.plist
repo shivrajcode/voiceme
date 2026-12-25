@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>VoiceMe records your voice from the microphone you choose.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>VoiceMe opens videos from and saves exports to your Desktop.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>VoiceMe opens videos from and saves exports to your Documents folder.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>VoiceMe opens videos from your Downloads folder.</string>
+</dict>
+</plist>
