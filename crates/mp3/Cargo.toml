@@ -1,0 +1,10 @@
+[package]
+name = "voiceme-mp3"
+version = "0.1.0"
+edition = "2021"
+license = "LGPL-3.0-or-later"
+description = "WAV to MP3 with LAME. A separate program, so the LGPL encoder is not linked into the app and can be replaced."
+
+[dependencies]
+mp3lame-encoder = "0.3"
+voiceme-engine = { path = "../engine" }
