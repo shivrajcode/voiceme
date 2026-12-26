@@ -117,9 +117,10 @@ Needs Rust, Node and the Xcode Command Line Tools.
 
 ### Releases
 
-`.github/workflows/release.yml` runs on every push to `main`. It tests the engine, builds `VoiceMe.dmg` and publishes it
+`.github/workflows/release.yml` runs on every push to `main`. It tests the engine and builds `VoiceMe.dmg` side by side, then publishes it
 as release `v0.1.<run number>`. The first two numbers come from `src-tauri/tauri.conf.json`. A push that only
 touches `site/`, `docs/` or Markdown files shows a check, but makes no release. `.github/workflows/pages.yml` publishes `site/`.
+When GitHub has no free Mac and drops the job, `.github/workflows/retry.yml` starts it again, up to four times.
 
 Until the app is signed with an Apple Developer account, macOS warns on the first start. To sign and notarise it, add
 these repository secrets: `APPLE_CERTIFICATE` (the .p12 file as Base64), `APPLE_CERTIFICATE_PASSWORD`,

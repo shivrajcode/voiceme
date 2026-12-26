@@ -1,0 +1,34 @@
+# GitHub sometimes has no free Mac and drops the job before it starts. When that
+# happens, this runs the dropped jobs again. Real build errors are not retried.
+name: Retry
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    name: Run dropped jobs again
+    if: >-
+      contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
+      && github.event.workflow_run.run_attempt < 5
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - run: |
+          dropped=false
+          for job in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs" --jq '.jobs[] | select(.conclusion == "cancelled" or .conclusion == "failure") | .id'); do
+            if gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message' | grep -q "not acquired by Runner"; then dropped=true; fi
+          done
+          echo "Dropped by GitHub: $dropped" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$dropped" = true ]; then gh run rerun "$RUN" --failed --repo "$GITHUB_REPOSITORY"; fi
