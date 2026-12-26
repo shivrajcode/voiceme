@@ -43,14 +43,36 @@ jobs:
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "Build a new installer: $build (last release: ${last:-none})" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  mac:
+  test:
+    name: Test the audio engine
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+
+      # The skipped test measures speed, which a shared machine cannot promise.
+      - run: cargo test --locked -p voiceme-engine -p voiceme-mp3 -- --skip fast_enough_for_live_use
+
+  build:
     name: Mac installer
     needs: plan
     if: needs.plan.outputs.build == 'true'
-    permissions:
-      contents: write
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.number }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,12 +84,10 @@ jobs:
           cache: npm
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
 
       - run: npm ci
-
-      # The skipped test measures speed, which a shared machine cannot promise.
-      - name: Test the audio engine
-        run: cargo test --locked -p voiceme-engine -p voiceme-mp3 -- --skip fast_enough_for_live_use
 
       - name: Choose the version
         id: version
@@ -108,10 +128,32 @@ jobs:
           hdiutil detach /tmp/voiceme
           cd release && shasum -a 256 VoiceMe.dmg > VoiceMe.dmg.sha256
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  # On its own, so a failed upload can be run again without a new build.
+  publish:
+    name: Publish the release
+    needs: [plan, test, build]
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+          path: release
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.number }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           gh release create "v$VERSION" release/VoiceMe.dmg release/VoiceMe.dmg.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "VoiceMe $VERSION" --latest --generate-notes \
